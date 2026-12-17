@@ -7,7 +7,7 @@ tests; it does not certify complete compatibility with Redis.
 
 | Area | Commands | Current scope |
 | --- | --- | --- |
-| Connection | `PING`, `ECHO`, `HELLO`, `SELECT`, `RESET`, `CLIENT ID`, `CLIENT SETNAME`, `CLIENT GETNAME`, `CLIENT SETINFO`, `CLIENT INFO`, `CLIENT KILL`, `CLIENT LIST`, `CLIENT REPLY`, `CLIENT UNBLOCK` | RESP2 handshake, optional inline authentication/name, database 0 selection, live connection listing, targeted disconnects, release of blocked clients by ID with the timeout or error reason, reply suppression and context reset |
+| Connection | `PING`, `ECHO`, `HELLO`, `SELECT`, `RESET`, `CLIENT HELP`, `CLIENT ID`, `CLIENT SETNAME`, `CLIENT GETNAME`, `CLIENT SETINFO`, `CLIENT INFO`, `CLIENT KILL`, `CLIENT LIST`, `CLIENT REPLY`, `CLIENT UNBLOCK` | RESP2 handshake, optional inline authentication/name, database 0 selection, live connection listing, targeted disconnects, release of blocked clients by ID with the timeout or error reason, reply suppression and context reset |
 | Strings/cache | `SET`, `GET`, `INCR`, `GETEX`, `GETDEL`, `MGET`, `MSET`, `MSETNX`, `APPEND`, `STRLEN`, `SETNX`, `SETEX`, `PSETEX`, `GETSET`, `INCRBY`, `INCRBYFLOAT`, `DECR`, `DECRBY`, `GETRANGE`, `SUBSTR`, `SETRANGE`, `LCS` | Binary values; SET NX/XX/GET/EX/PX/EXAT/PXAT/KEEPTTL; GETEX expiry/PERSIST; multi-key access, numeric arithmetic and byte ranges; longest common subsequence with LEN/IDX/MINMATCHLEN/WITHMATCHLEN |
 | Lists | `RPUSH`, `LPUSH`, `LPUSHX`, `RPUSHX`, `LRANGE`, `LLEN`, `LINDEX`, `LSET`, `LINSERT`, `LTRIM`, `LREM`, `LPOS`, `LPOP`, `RPOP`, `RPOPLPUSH`, `LMOVE`, `BLPOP`, `BRPOP`, `BLMOVE`, `BRPOPLPUSH`, `LMPOP`, `BLMPOP` | Multiple elements, negative indexes, edits, moves, position search, single/multi-key blocking pops and moves with timeout |
 | Streams | `XADD`, `XRANGE`, `XREVRANGE`, `XREAD`, `XLEN`, `XDEL`, `XTRIM`, `XGROUP CREATE`, `XGROUP SETID`, `XGROUP DESTROY`, `XGROUP CREATECONSUMER`, `XGROUP DELCONSUMER`, `XREADGROUP`, `XACK`, `XPENDING`, `XCLAIM`, `XAUTOCLAIM`, `XINFO GROUPS`, `XINFO CONSUMERS`, `XINFO STREAM`, `XSETID` | IDs, ranges, deletion, exact trimming, blocking reads, consumer groups, pending entries, acknowledgement, claiming and diagnostics; XADD NOMKSTREAM/MAXLEN/MINID. XRANGE with COUNT 0 or a negative count returns a null array for an existing stream and an empty array for a missing key; XREAD/XREADGROUP treat COUNT 0 or a negative count as unlimited |
@@ -582,6 +582,11 @@ not implement yet. AUTH default password and SETNAME options are
 supported. All options are validated before authentication/name changes; failed
 credentials preserve an existing authenticated session. `HELLO 3` returns NOPROTO
 without changing authentication or the protocol. RESP3 remains unimplemented.
+
+`CLIENT HELP` returns a RESP2 array of help strings for the connection
+subcommands supported by ReRu. It documents the legacy address and filter
+forms of `CLIENT KILL`, including combinable ID, ADDR and SKIPME filters,
+and the supported `CLIENT LIST` ID and TYPE filters.
 
 `CLIENT ID` identifies the socket until disconnect, including across RESET.
 GETNAME returns nil when unnamed; SETNAME with an empty value clears the name.
