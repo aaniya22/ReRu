@@ -218,6 +218,8 @@ Because ReRu is pre-1.0, minor versions may include breaking changes.
 
 ### Added
 
+- Added `CLIENT HELP` with RESP2 help strings for supported connection
+  subcommands, including ReRu's supported `KILL` and `LIST` filters.
 - Command latency monitoring with the `latency-monitor-threshold` runtime
   setting and `LATENCY LATEST`, `HISTORY`, and `RESET`. Monitoring is disabled
   by default, blocking wait time is excluded, same-second spikes merge by
