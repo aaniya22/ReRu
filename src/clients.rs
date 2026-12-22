@@ -149,6 +149,8 @@ impl Registry {
         caller: u64,
         id: Option<u64>,
         addr: Option<&[u8]>,
+        laddr: Option<&[u8]>,
+        max_age: Option<u64>,
         skip_me: bool,
     ) -> Vec<u64> {
         let clients = self.0.lock().unwrap();
@@ -157,6 +159,9 @@ impl Registry {
             if (skip_me && target == caller)
                 || id.is_some_and(|id| id != target)
                 || addr.is_some_and(|addr| addr != client.peer.as_bytes())
+                || laddr.is_some_and(|laddr| laddr != client.local.to_string().as_bytes())
+                || max_age
+                    .is_some_and(|max_age| !old_enough(client.created, Instant::now(), max_age))
                 || client.killed.swap(true, Ordering::Relaxed)
             {
                 continue;
@@ -391,5 +396,24 @@ pub struct Permit(Arc<Limits>);
 impl Drop for Permit {
     fn drop(&mut self) {
         self.0.active.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// `CLIENT KILL MAXAGE` matches ages in whole seconds, including the limit.
+fn old_enough(created: Instant, now: Instant, max_age: u64) -> bool {
+    now.saturating_duration_since(created).as_secs() >= max_age
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn max_age_boundary_is_inclusive() {
+        let created = Instant::now();
+        let at = |millis| created + Duration::from_millis(millis);
+        assert!(!old_enough(created, at(9_999), 10));
+        assert!(old_enough(created, at(10_000), 10));
+        assert!(old_enough(created, at(11_000), 10));
     }
 }

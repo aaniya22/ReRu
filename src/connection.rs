@@ -74,7 +74,7 @@ fn client_help() -> Vec<u8> {
         "CLIENT GETNAME",
         "CLIENT ID",
         "CLIENT INFO",
-        "CLIENT KILL <ip:port> | ID <id> | ADDR <ip:port> | SKIPME YES|NO (filters may be combined)",
+        "CLIENT KILL <ip:port> | ID <id> | ADDR <ip:port> | LADDR <ip:port> | MAXAGE <seconds> | SKIPME YES|NO (filters may be combined)",
         "CLIENT LIST [ID <id> [<id> ...] | TYPE NORMAL|MASTER|REPLICA|SLAVE|PUBSUB]",
         "CLIENT REPLY ON|OFF|SKIP",
         "CLIENT SETINFO LIB-NAME|LIB-VER <value>",
@@ -264,11 +264,13 @@ impl Session {
     }
 
     fn kill(&self, args: &[Vec<u8>], store: &Store) -> Vec<u8> {
-        let (id, addr, skip_me) = if let [legacy_addr] = args {
-            (None, Some(legacy_addr.as_slice()), false)
+        let (id, addr, laddr, max_age, skip_me) = if let [legacy_addr] = args {
+            (None, Some(legacy_addr.as_slice()), None, None, false)
         } else {
             let mut id = None;
             let mut addr = None;
+            let mut laddr = None;
+            let mut max_age = None;
             let mut skip_me = true;
             for filter in args.chunks(2) {
                 let [name, value] = filter else {
@@ -283,15 +285,29 @@ impl Session {
                         };
                         id = Some(number as u64);
                     }
+                    b"MAXAGE" => {
+                        let Some(number) = protocol::parse_int(value)
+                            .filter(|number| number.to_string().as_bytes() == value)
+                        else {
+                            return protocol::error("maxage is not an integer or out of range");
+                        };
+                        if number <= 0 {
+                            return protocol::error("maxage should be greater than 0");
+                        }
+                        max_age = Some(number as u64);
+                    }
                     b"ADDR" => addr = Some(value.as_slice()),
+                    b"LADDR" => laddr = Some(value.as_slice()),
                     b"SKIPME" if value.eq_ignore_ascii_case(b"YES") => skip_me = true,
                     b"SKIPME" if value.eq_ignore_ascii_case(b"NO") => skip_me = false,
                     _ => return protocol::error("syntax error"),
                 }
             }
-            (id, addr, skip_me)
+            (id, addr, laddr, max_age, skip_me)
         };
-        let killed = store.client_registry.kill(self.id, id, addr, skip_me);
+        let killed = store
+            .client_registry
+            .kill(self.id, id, addr, laddr, max_age, skip_me);
         if !killed.is_empty() {
             store.pubsub.clear_subscriptions(&killed);
             store.changed.notify_all();

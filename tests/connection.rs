@@ -649,7 +649,7 @@ fn client_help_returns_supported_subcommands_and_checks_arity() {
             bulk(b"CLIENT GETNAME"),
             bulk(b"CLIENT ID"),
             bulk(b"CLIENT INFO"),
-            bulk(b"CLIENT KILL <ip:port> | ID <id> | ADDR <ip:port> | SKIPME YES|NO (filters may be combined)"),
+            bulk(b"CLIENT KILL <ip:port> | ID <id> | ADDR <ip:port> | LADDR <ip:port> | MAXAGE <seconds> | SKIPME YES|NO (filters may be combined)"),
 bulk(b"CLIENT LIST [ID <id> [<id> ...] | TYPE NORMAL|MASTER|REPLICA|SLAVE|PUBSUB]"),
             bulk(b"CLIENT REPLY ON|OFF|SKIP"),
             bulk(b"CLIENT SETINFO LIB-NAME|LIB-VER <value>"),

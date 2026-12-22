@@ -617,7 +617,7 @@ without changing authentication or the protocol. RESP3 remains unimplemented.
 
 `CLIENT HELP` returns a RESP2 array of help strings for the connection
 subcommands supported by ReRu. It documents the legacy address and filter
-forms of `CLIENT KILL`, including combinable ID, ADDR and SKIPME filters,
+forms of `CLIENT KILL`, including combinable ID, ADDR, LADDR, MAXAGE and SKIPME filters,
 and the supported `CLIENT LIST` ID and TYPE filters.
 
 `CLIENT ID` identifies the socket until disconnect, including across RESET.
@@ -638,13 +638,16 @@ Redis's socket descriptors, queue and memory metrics, flags, and other extra
 fields are outside this subset.
 See [CLIENT LIST](https://redis.io/docs/latest/commands/client-list/).
 
-`CLIENT KILL ID id` and `CLIENT KILL ADDR ip:port` return the number of clients
-signaled to disconnect. Filters combine, and `SKIPME yes` (the default)
+`CLIENT KILL` with filters returns the number of clients signaled to
+disconnect. `ID id` matches the connection ID, `ADDR ip:port` the peer address,
+`LADDR ip:port` the server-side local address, and `MAXAGE seconds` connections
+whose age in whole seconds is at least that value. Filters combine, and all are
+validated before any client is disconnected. `SKIPME yes` (the default)
 excludes the caller. With `SKIPME no`, a matching caller receives its reply
 before closing. The legacy address-only form returns OK or a missing-client
 error. Shutdown wakes blocked commands and normal connection teardown removes
-subscriptions, WATCH registrations, and the client-limit permit. The
-`TYPE`, `USER`, `LADDR`, and `MAXAGE` filters remain unsupported.
+subscriptions, WATCH registrations, and the client-limit permit. The `TYPE`
+and `USER` filters remain unsupported.
 See [CLIENT KILL](https://redis.io/docs/latest/commands/client-kill/).
 
 `CLIENT REPLY ON|OFF|SKIP` controls command replies per connection. `OFF` and

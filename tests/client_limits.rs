@@ -253,3 +253,84 @@ fn idle_read_cancellation_preserves_slow_split_requests() {
     socket.read_exact(&mut reply).unwrap();
     assert_eq!(&reply, b"$4\r\nslow\r\n");
 }
+
+#[test]
+fn client_kill_filters_by_local_address_and_max_age() {
+    let server = Server::start();
+    let mut control = Client::new(&server);
+    let mut blocked = Client::new(&server);
+    let mut subscriber = Client::new(&server);
+    let blocked_id = client_id(&mut blocked);
+    let Reply::Bulk(Some(info)) = control.call(&[b"CLIENT", b"INFO"]) else {
+        panic!("expected CLIENT INFO");
+    };
+    let info = String::from_utf8(info).unwrap();
+    let laddr = info
+        .split_whitespace()
+        .find_map(|part| part.strip_prefix("laddr="))
+        .unwrap()
+        .as_bytes();
+    assert_eq!(
+        subscriber.call(&[b"SUBSCRIBE", b"room"]),
+        array(vec![
+            Reply::Bulk(Some(b"subscribe".to_vec())),
+            Reply::Bulk(Some(b"room".to_vec())),
+            integer(1)
+        ])
+    );
+    blocked.send(&[b"BLPOP", b"queue", b"0"]);
+
+    // Invalid ages must not disconnect anyone, even after a valid filter.
+    for (age, error) in [
+        ("0", "ERR maxage should be greater than 0"),
+        ("-1", "ERR maxage should be greater than 0"),
+        ("abc", "ERR maxage is not an integer or out of range"),
+    ] {
+        assert_eq!(
+            control.call(&[
+                b"CLIENT",
+                b"KILL",
+                b"LADDR",
+                laddr,
+                b"MAXAGE",
+                age.as_bytes()
+            ]),
+            Reply::Error(error.as_bytes().to_vec())
+        );
+    }
+    assert_eq!(
+        control.call(&[b"CLIENT", b"KILL", b"LADDR", b"127.0.0.1:1"]),
+        integer(0)
+    );
+    assert_eq!(
+        control.call(&[b"CLIENT", b"KILL", b"MAXAGE", b"3600"]),
+        integer(0)
+    );
+
+    std::thread::sleep(Duration::from_millis(1100));
+    assert_eq!(
+        control.call(&[
+            b"CLIENT",
+            b"KILL",
+            b"ID",
+            blocked_id.as_bytes(),
+            b"LADDR",
+            laddr,
+            b"MAXAGE",
+            b"1"
+        ]),
+        integer(1)
+    );
+    blocked.assert_closed();
+    // Only the subscriber is left to match, because the caller is skipped.
+    assert_eq!(
+        control.call(&[b"CLIENT", b"KILL", b"LADDR", laddr, b"MAXAGE", b"1"]),
+        integer(1)
+    );
+    subscriber.assert_closed();
+    assert_eq!(
+        control.call(&[b"CLIENT", b"KILL", b"LADDR", laddr, b"SKIPME", b"NO"]),
+        integer(1)
+    );
+    control.assert_closed();
+}
